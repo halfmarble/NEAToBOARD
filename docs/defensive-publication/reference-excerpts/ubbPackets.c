@@ -22,7 +22,7 @@
 #define UBB_USB_SYNC_BITS         (0b00000001)
 #define UBB_USB_PID_SOF_BITS      (0b10100101)
 #define UBB_USB_PID_ACK_BITS      (0b01001011)
-#define UBB_USB_PID_NAK_BITS      (0b00000000)
+#define UBB_USB_PID_NAK_BITS      (0b01011010)
 #define UBB_USB_PID_SETUP_BITS    (0b10110100)
 #define UBB_USB_PID_SETUP_IN_BITS (0b10010110)
 #define UBB_USB_PID_DATA0_BITS    (0b11000011)
@@ -59,9 +59,22 @@ typedef enum ubb_usb_address_t
 }
 ubb_usb_state_machine_t;
 
+// reverses the lowest "count" bits of value: the buffers are sent most significant
+// bit first, but USB sends each field least significant bit first
+static uint16_t _reverse_bits(uint16_t value, uint8_t count)
+{
+  uint16_t reversed = 0;
+  for (uint8_t i = 0; i < count; i++)
+  {
+    reversed = (reversed << 1) | ((value >> i) & 0b1);
+  }
+  return reversed;
+}
+
+static uint8_t _data_id = UBB_USB_PID_DATA0_BITS;
+
 static uint8_t _get_data_id(void)
 {
-  static uint8_t _data_id = UBB_USB_PID_DATA0_BITS;
   uint8_t data = _data_id;
   if (_data_id == UBB_USB_PID_DATA0_BITS)
   {
@@ -83,12 +96,12 @@ void ubb_usb_sof_packet(ubb_usb_sof_packet_t* p)
   memset(p, 0, sizeof(ubb_usb_sof_packet_t));
   p->bSync = UBB_USB_SYNC_BITS;
   p->bPID = UBB_USB_PID_SOF_BITS;
-  p->bmData_bit.frame_number = _frame_number;
+  p->bmData_bit.frame_number = _reverse_bits(_frame_number, 11);
   p->bmData_bit.crc = crc5(p->bmData_bit.frame_number, 11);
   p->bmData = swap2bytes(p->bmData);
 
   _frame_number++;
-  if (_frame_number == MAX_FRAME_NR)
+  if (_frame_number > MAX_FRAME_NR)
   {
       _frame_number = 0;
   }
@@ -99,9 +112,9 @@ void ubb_usb_setup_address_packet(ubb_usb_token_packet_t* p, uint8_t addr, uint8
   memset(p, 0, sizeof(ubb_usb_token_packet_t));
   p->bSync = UBB_USB_SYNC_BITS;
   p->bPID = UBB_USB_PID_SETUP_BITS;
-  p->bmData_bit.addr = addr;
-  p->bmData_bit.endp = endp;
-  p->bmData_bit.crc = crc5(p->bmData, 11);
+  p->bmData_bit.addr = _reverse_bits(addr, 7);
+  p->bmData_bit.endp = _reverse_bits(endp, 4);
+  p->bmData_bit.crc = crc5(p->bmData >> 5, 11);
   p->bmData = swap2bytes(p->bmData);
 }
 
@@ -110,9 +123,9 @@ void ubb_usb_setup_in_address_packet(ubb_usb_token_packet_t* p, uint8_t addr, ui
   memset(p, 0, sizeof(ubb_usb_token_packet_t));
   p->bSync = UBB_USB_SYNC_BITS;
   p->bPID = UBB_USB_PID_SETUP_IN_BITS;
-  p->bmData_bit.addr = addr;
-  p->bmData_bit.endp = endp;
-  p->bmData_bit.crc = crc5(p->bmData, 11);
+  p->bmData_bit.addr = _reverse_bits(addr, 7);
+  p->bmData_bit.endp = _reverse_bits(endp, 4);
+  p->bmData_bit.crc = crc5(p->bmData >> 5, 11);
   p->bmData = swap2bytes(p->bmData);
 }
 
@@ -120,6 +133,7 @@ void ubb_usb_setup_address_data_packet(ubb_usb_device_request_packet_t* p, uint1
 {
   memset(p, 0, sizeof(ubb_usb_device_request_packet_t));
   p->bSync = UBB_USB_SYNC_BITS;
+  _data_id = UBB_USB_PID_DATA0_BITS; // the data packet after a SETUP is always DATA0, the next one DATA1
   p->bPID = _get_data_id();
   p->bmRequestType_bit.data_transfer_direction = DATA_TRANSFER_DIRECTION_HOST_TO_DEVICE;
   p->bmRequestType_bit.type = TYPE_STANDARD;

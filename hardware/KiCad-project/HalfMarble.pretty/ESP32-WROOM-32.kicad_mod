@@ -4,10 +4,10 @@
   (descr "Single 2.4 GHz Wi-Fi and Bluetooth combo chip https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf")
   (tags "Single 2.4 GHz Wi-Fi and Bluetooth combo  chip")
   (property "COUNT" "1")
-  (property "LCSC" "C473012")
+  (property "LCSC" "C701343")
   (property "LCSC_TYPE" "")
   (property "MANUFACTURER_NAME" "Espressif Systems")
-  (property "MANUFACTURER_PART_NUMBER" "ESP32-WROOM-32D")
+  (property "MANUFACTURER_PART_NUMBER" "ESP32-WROOM-32E-N16")
   (property "Sheetfile" "NEAToBOARD_ESP32.kicad_sch")
   (property "Sheetname" "")
   (attr smd)
@@ -15,7 +15,7 @@
     (effects (font (size 1 1) (thickness 0.15)))
     (tstamp 041ef532-f67b-4330-80fe-8514be6c6a23)
   )
-  (fp_text value "ESP32-WROOM-32D" (at 0 11.5) (layer "F.Fab") hide
+  (fp_text value "ESP32-WROOM" (at 0 11.5) (layer "F.Fab") hide
     (effects (font (size 1 1) (thickness 0.15)))
     (tstamp 5a47b3a9-bcf9-42c3-ae96-a99fcfbf51e2)
   )

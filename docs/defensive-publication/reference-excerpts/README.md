@@ -6,10 +6,15 @@ publication — [`../DEFENSIVE_PUBLICATION.md`](../DEFENSIVE_PUBLICATION.md),
 Technical Disclosure Commons [dpubs_series/10442](https://www.tdcommons.org/dpubs_series/10442) — *enabling* on its
 core claims.
 
-They are provided **as-is, under the Apache License 2.0** (see the header in each file),
+They are provided **as-is, under the Apache License 2.0** (see the header in each file and
+[`LICENSE`](LICENSE)),
 and are **not a standalone-buildable project**: the full ubbUSB project additionally
 contains the transmit task, the top-level USB state machine, utility headers, and the
 PlatformIO/ESP-IDF build files, which are not reproduced here.
+
+`bitbangSPI.c` and `ubbPackets.c` were corrected on 2026-12-24; section 8 of the publication
+lists the changes. The corrected files were checked by calculation on a desktop computer and
+have not been run on an ESP32.
 
 | File | Role in the disclosed technique |
 |------|---------------------------------|

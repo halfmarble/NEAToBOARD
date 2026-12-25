@@ -5,7 +5,7 @@
 **Author:** Gerard Ziemski (Halfmarble LLC)
 **Published:** Technical Disclosure Commons, Defensive Publications Series — [dpubs_series/10442](https://www.tdcommons.org/dpubs_series/10442)
 **Date of first public disclosure:** 2026-06-05
-**Version:** 1.0
+**Version:** 1.1, corrected 2026-12-24 (see §8). The copy deposited in the Technical Disclosure Commons is version 1.0.
 **License:** Creative Commons Attribution 4.0 International (CC-BY-4.0).
 *(The prior-art effect derives from the dated, enabling public disclosure itself, not from the license.)*
 **Venue:** Technical Disclosure Commons, archived alongside the [halfmarble/NEAToBOARD](https://github.com/halfmarble/NEAToBOARD) open-hardware project.
@@ -19,7 +19,7 @@
 > not an assertion of patent rights. The author makes no warranty and grants the
 > permissions stated in the license above. A reference implementation predates this
 > disclosure in the author's private records; this document is its first public
-> disclosure.
+> disclosure (for the corrections of version 1.1, see §8).
 
 ---
 
@@ -38,13 +38,13 @@ register) that are preceded by CPU pipeline/memory-ordering **fence instructions
 quiesce the processor so that the unavoidable inter-unit start skew becomes **small,
 fixed, and deterministic** rather than variable. That now-constant skew is then cancelled
 **open-loop** by a single **fixed configured output delay** applied to the
-later-emitting serializer (for example an SPI MOSI output delay expressed in fractions of
-the bit clock, dummy lead bits, or a clock-phase offset), requiring no runtime
+earlier-emitting serializer (for example an SPI MOSI output delay expressed in cycles of
+the peripheral's clock, dummy lead bits, or a clock-phase offset), requiring no runtime
 measurement or feedback. The result is that independent serializers, though triggered by
 separate sequential software writes, emit in alignment to within a small fraction of a
 bit period. A complete reduction to practice is described in which two SPI controllers of
-an Espressif ESP32 synthesize a USB full-speed (12 Mbit/s) D−/D+ differential waveform,
-enabling software USB host signaling on a chip lacking any USB peripheral.
+an Espressif ESP32 synthesize a D−/D+ differential waveform in the USB full-speed format
+(nominally 12 Mbit/s; 11.43 Mbit/s in this embodiment), enabling software USB host signaling on a chip lacking any USB peripheral.
 
 ## 1. Field and Motivation
 
@@ -91,7 +91,7 @@ bring the processor to a quiescent state, so that the trigger writes issue with 
 instruction) rather than a variable one influenced by prior in-flight memory or exception
 activity.
 
-**(c) Open-loop fixed compensating delay.** The later-emitting serializer(s) are
+**(c) Open-loop fixed compensating delay.** The earlier-emitting serializer(s) are
 configured with a **fixed, constant output delay** sized to cancel the deterministic skew
 from (b), so that all lines emit their first and subsequent bits in alignment. Because (b)
 makes the skew constant, a single fixed delay value suffices; **no runtime feedback,
@@ -125,10 +125,13 @@ excerpts implementing the load-bearing steps accompany this document — see §7
 
 - **Line/peripheral assignment.** USB **D− → GPIO12 via HSPI**; USB **D+ → GPIO13 via
   VSPI**. Together they form the USB differential pair.
-- **Clock (element f).** A 12 MHz bit rate (USB full speed, ≈83.33 ns/bit) is obtained by
-  iterating the controller prescaler and divider ranges and selecting the pair minimizing
-  error versus 12 MHz; the resulting register value is programmed into both controllers.
-  (`bitbangSPI.c`, `setup_clock`.)
+- **Clock (element f).** The target is a 12 MHz bit rate (USB full speed, ≈83.33 ns/bit).
+  The controller prescaler and divider ranges are iterated and the pair minimizing error
+  versus 12 MHz is selected; the resulting register value is programmed into both
+  controllers. (`bitbangSPI.c`, `setup_clock`.) The controllers divide an 80 MHz clock by
+  whole numbers, so 12 MHz itself is not reachable: the nearest rate is 80/7 ≈ 11.43 MHz
+  (87.5 ns/bit), 4.76% below the target. The USB 2.0 specification (section 7.1.11)
+  requires ±0.05% of a host and ±0.25% of a full-speed-only device.
 - **Idle inversion (element d).** USB full speed idles with D+ high; an SPI line idles low.
   The D+ controller's serial output/input signal is routed through the I/O matrix with
   inversion enabled so the line idles high, and the D+ byte buffer is bitwise-complemented
@@ -146,8 +149,9 @@ excerpts implementing the load-bearing steps accompany this document — see §7
   immediately followed by back-to-back stores of the "user start" command value to each
   controller's command register (`spi1->cmd.val = ONE; spi2->cmd.val = ONE;`). The
   fence makes controller 1 lead controller 2 by a fixed, minimal interval. At
-  initialization, a fixed MOSI output delay (expressed in eighths of the bit-clock period)
-  is configured on the appropriate controller so that this constant skew is cancelled and
+  initialization, a fixed MOSI output delay (expressed in cycles of the controller's 80 MHz
+  clock, 12.5 ns each; the excerpt uses 4) is configured on controller 1, the one that
+  starts first, so that this constant skew is cancelled and
   D−/D+ transition together. An optional busy-spin waits for both units' start bits to
   self-clear. (`bitbangSPI.c`, `bitbang_write_impl` and the `delay` branch of
   `bitbang_init`.)
@@ -155,9 +159,12 @@ excerpts implementing the load-bearing steps accompany this document — see §7
   pinned to the application core; during transmission it disables interrupts / enters a
   critical section (logging suppressed) and runs from instruction RAM. Inter-packet timing
   (e.g., 1 ms keep-alive SOF cadence) is produced by busy-wait.
-- **Result.** The two independent controllers jointly emit a valid USB full-speed
-  differential waveform sufficient to drive bus reset, keep-alive, and control transfers
-  (e.g., a SET_ADDRESS enumeration step) on a microcontroller having no USB hardware.
+- **Result.** The two independent controllers jointly emit a D−/D+ differential waveform in
+  the USB full-speed format, carrying the signaling for bus reset, keep-alive, and control
+  transfers (e.g., a SET_ADDRESS enumeration step), on a microcontroller having no USB
+  hardware. The author
+  observed a USB device respond to it, although its bit rate is outside the tolerance of
+  the specification.
 
 ## 4. Generalizations Disclosed (Defensive Scope)
 
@@ -233,8 +240,8 @@ software-fenced start plus open-loop fixed delay on a commodity MCU:
   registers/SRAM (US 8,081,706 B2 [1]), as fine analog differential pre-skew (US
   2015/0028929 A1 [2]), or **tuned by receiver feedback** to meet an interface spec such
   as SFI-5 (US 7,467,056 [3]); related receive-side deskew appears in TI TIDUA38 [14].
-  These are integrated and/or closed-loop, not an open-loop fixed delay applied to a
-  second discrete, software-started serializer.
+  These are integrated and/or closed-loop, not an open-loop fixed delay applied to one of
+  several discrete, software-started serializers.
 
 **5.4 What is believed novel — the combination.** No located prior art combines all of:
 (i) **two or more fully independent serializer peripherals** on one MCU/SoC, each driving
@@ -242,8 +249,8 @@ one line of a co-timed multi-line output; (ii) started by **back-to-back softwar
 writes made deterministic by a CPU pipeline/memory fence**; (iii) with inter-unit start
 skew cancelled **open-loop by a single fixed configured output delay** (no feedback); and
 (iv) applied to produce a **differential (or otherwise paired/multi-phase) signal on a
-part that has no native peripheral for that signal** — reduced to practice as a USB
-full-speed D−/D+ generator on the ESP32. The contribution is this *combination*; each
+part that has no native peripheral for that signal** — reduced to practice as a D−/D+
+generator in the USB full-speed format on the ESP32. The contribution is this *combination*; each
 ingredient individually is known, but their assembly to solve co-timed multi-line output
 on a commodity MCU without dedicated hardware is not shown in the located art. (This is an
 absence-of-evidence conclusion over a non-exhaustive public corpus, not a proof of
@@ -252,7 +259,8 @@ non-existence.)
 ## 6. Statement for the Public Record
 
 The author publishes the technique of §2, the embodiment of §3, and the generalizations of
-§4 as prior art, effective on the date of first public disclosure stated above, to ensure
+§4 as prior art, effective on the date of first public disclosure stated above (for the
+corrections of version 1.1, see §8), to ensure
 they remain freely practicable by all and to bar their later removal from the public
 domain by patent.
 
@@ -260,7 +268,7 @@ domain by patent.
 
 The load-bearing portions of a working reference implementation (from the author's
 "ubbUSB" Espressif ESP-IDF / PlatformIO project) accompany this disclosure in
-[`reference-excerpts/`](reference-excerpts/), under the Apache License 2.0:
+[`reference-excerpts/`](https://github.com/halfmarble/NEAToBOARD/tree/main/docs/defensive-publication/reference-excerpts), under the Apache License 2.0:
 
 - **`bitbangSPI.c` / `bitbangSPI.h`** — dual independent SPI-controller initialization
   (`bitbang_init`), the fixed compensating MOSI delay (the `delay` branch), the
@@ -274,8 +282,38 @@ The load-bearing portions of a working reference implementation (from the author
 These are excerpts intended to make the disclosure enabling on the core claims; they are
 not a standalone-buildable project (the full ubbUSB project additionally contains the
 transmit task, top-level state machine, and build files). The excerpt files retain their
-original Apache-2.0 headers; this disclosure document is CC-BY-4.0; the surrounding
-NEAToBOARD hardware project is licensed separately (CERN-OHL-2). 
+original Apache-2.0 headers, and the licence text is in `reference-excerpts/LICENSE`; this disclosure document is CC-BY-4.0; the surrounding
+NEAToBOARD hardware project is licensed separately (CERN-OHL-P-2.0).
+
+## 8. Corrections in Version 1.1 (2026-12-24)
+
+Version 1.0 is the text first disclosed on the date stated at the top. Version 1.1 corrects
+it as listed here. The corrections count as disclosed from the day version 1.1 was
+published, not from that earlier date.
+
+- **Which serializer is delayed (Abstract, §2(c)).** Version 1.0 said the fixed delay is
+  applied to the "later-emitting" serializer. It is applied to the **earlier-emitting** one,
+  the unit triggered first, which then waits for the other. The version 1.0 source excerpts
+  already did this (`bitbang_init` and `bitbang_write_impl` in `bitbangSPI.c`), and §4 already
+  placed lead bits "in the earlier-emitting buffer". §3 now names the delayed controller,
+  and §5.3 no longer calls it the "second" one.
+- **Unit of the delay (Abstract, §3).** The ESP32 MOSI delay counts cycles of the
+  controller's 80 MHz clock (12.5 ns), not fractions or eighths of the bit-clock period.
+- **Bit rate (Abstract, §3, §5.4).** Version 1.0 gave the embodiment's rate as 12 MHz. The
+  rate its divider search selects is 80/7 ≈ 11.43 MHz, outside the USB full-speed tolerance,
+  so §3 no longer calls the waveform "valid" and says what was observed.
+- **Source excerpts, clock.** `setup_clock` left one divider field (`clkcnt_l`) unset. It is
+  now set as the ESP32 Technical Reference Manual requires.
+- **Source excerpts, packets (`ubbPackets.c`).** The token CRC5 now covers the address and
+  endpoint bits; frame number, address and endpoint are sent least-significant bit first;
+  frame number 2047 is no longer skipped; the data packet after a SETUP token is always
+  DATA0; the NAK packet has its packet identifier.
+- **Licence and link (§7).** The hardware licence is CERN-OHL-P-2.0, and the link to the
+  excerpts is a full address.
+
+The device response reported in §3 was observed with the original code. The corrected
+excerpts were checked by calculation on a desktop computer; they have not been run on an
+ESP32.
 
 ## References
 
@@ -331,4 +369,5 @@ https://www.freepatentsonline.com/8132040.html
 
 *Prepared as a defensive publication. Not legal advice. Depositing this document publicly
 (Technical Disclosure Commons [dpubs_series/10442](https://www.tdcommons.org/dpubs_series/10442); GitHub) is
-a public disclosure establishing prior art as of the date above.*
+a public disclosure establishing prior art as of the date above (for the corrections of
+version 1.1, see §8).*

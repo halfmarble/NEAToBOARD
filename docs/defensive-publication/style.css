@@ -11,3 +11,4 @@ a { color: #0b5; word-break: break-all; }
 table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
 th, td { border: 1px solid #ccc; padding: 4px 7px; text-align: left; vertical-align: top; }
 hr { border: none; border-top: 1px solid #ccc; }
+h1, h2, h3 { break-after: avoid; }

@@ -13,7 +13,7 @@
     (effects (font (size 1 1) (thickness 0.15)))
     (tstamp 3fe3b889-fb43-4282-9ec7-1fb90c9ea5a4)
   )
-  (fp_text value "PROGRGAM" (at 0 15.47) (layer "F.Fab")
+  (fp_text value "PROGRAM" (at 0 15.47) (layer "F.Fab")
     (effects (font (size 1 1) (thickness 0.15)))
     (tstamp d2d06c3a-7c34-40f0-92d5-f323ecf163ba)
   )

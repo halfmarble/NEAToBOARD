@@ -23,6 +23,7 @@
     (effects (font (size 0.5 0.5) (thickness 0.08)))
     (tstamp e10a5428-6e36-49fb-999a-f11743aca21f)
   )
+  (fp_line (start -1.85 -0.4) (end -1.85 0.4) (layer "F.SilkS") (width 0.2) (tstamp 35ae744d-3af4-587d-a826-0f47f253daa0))
   (fp_line (start 1.85 -0.95) (end 1.85 0.95) (layer "F.CrtYd") (width 0.05) (tstamp 003f28d3-c0fa-4924-9ba0-6ca1b4f90e1c))
   (fp_line (start 1.85 0.95) (end -1.85 0.95) (layer "F.CrtYd") (width 0.05) (tstamp 075e4196-b6ed-4a19-8d81-bbfaba64c569))
   (fp_line (start -1.85 0.95) (end -1.85 -0.95) (layer "F.CrtYd") (width 0.05) (tstamp 187010d8-555a-4b9f-8ddd-129acf64be0d))

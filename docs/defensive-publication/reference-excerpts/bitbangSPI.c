@@ -23,7 +23,7 @@
 #include "utilities.h"
 
 #define WANT_FLAGS (SPI_DEVICE_NO_DUMMY | SPI_DEVICE_3WIRE | SPI_DEVICE_HALFDUPLEX)
-#define WANT_CLOCK_HZ (12000000) // want 12MHz, USB full speed (83.3333ns bits)
+#define WANT_CLOCK_HZ (12000000) // want 12MHz, USB full speed (83.3333ns bits); nearest from 80MHz is 11.4286MHz (87.5ns bits)
 #define WANT_DUTY_CYCLE (128)    // 50% duty cycle
 
 #define DUMMY_DELAY 0
@@ -58,7 +58,9 @@ static inline int setup_clock(int fapb, int hz, int duty_cycle, spi_ll_clock_val
     //printf("BEST CLK %12d:%10d [%10d:%10d]\n", best_hz, best_err, best_n, best_pre);
 
     typeof(SPI1.clock) reg;
+    reg.val = 0;
     reg.clkcnt_n = best_n - 1;
+    reg.clkcnt_l = best_n - 1; // must equal clkcnt_n in master mode
     reg.clkdiv_pre = best_pre - 1;
     reg.clkcnt_h = floor(best_n / 2 - 1);
     reg.clk_equ_sysclk = 0;
@@ -136,7 +138,7 @@ esp_err_t bitbang_init(bitbang_t *bitbang, bitbang_buffers_t buffers, spi_host_d
     {
         // delay this SPI MOSI line to sync up with the other one
         spi_ll_set_dummy(bitbang->hal->hw, DUMMY_DELAY);                          // in full clocks (1/2 period)
-        spi_ll_set_mosi_delay(bitbang->hal->hw, MOSI_DELAY_MODE, MOSI_DELAY_NUM); // in 1/8th of the period
+        spi_ll_set_mosi_delay(bitbang->hal->hw, MOSI_DELAY_MODE, MOSI_DELAY_NUM); // in 80MHz clock cycles (12.5ns each)
     }
 
     return ESP_OK;

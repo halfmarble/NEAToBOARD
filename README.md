@@ -7,14 +7,15 @@ An open-source **ESP32-WROOM-32 development board** by [halfmarble](https://half
 ## Features
 
 - **ESP32-WROOM-32** module
-- **USB micro-B** with a CH340C USB-to-UART bridge and the standard auto-reset / auto-bootloader circuit (no need to press buttons to flash)
+- **USB micro-B** with a 500 mA resettable fuse on its 5 V line, a CH340C USB-to-UART bridge and the standard auto-reset / auto-bootloader circuit (no need to press buttons to flash)
 - **Reset** and **two general-purpose** push buttons
-- **Battery support** — JST-PH VBAT input with a Schottky power-path and a voltage divider for battery sensing, plus a 500 mA resettable fuse
+- **Battery support** — JST-PH VBAT input with a Schottky power-path and a voltage divider for battery sensing; the battery input has no fuse
 - **32.768 kHz crystal** for the RTC / deep-sleep timekeeping
 - On-board I/O for experimentation: a **5×4 LED matrix**, **RGB LED** (WS2812B), and discrete **feedback LEDs**
 - **I²C** header plus a **Qwiic** connector, and an **SPI** header
 - **JTAG** header for debugging
-- M2 mounting holes; panelized with mouse-bite tabs
+- White bars that mark the cathode of each diode and single-colour LED (from rev M on)
+- 3.0 mm mounting holes; panelized with mouse-bite tabs
 
 See the [full schematic (PDF)](docs/NEAToBOARD_ESP32.pdf) and the [pinout diagram](docs/NEAToBOARD_ESP32_pinout.jpg).
 
@@ -30,7 +31,7 @@ hardware/
     HalfMarble.3dshapes/  project 3D models (.step/.wrl) and symbols
     board2pdf.config.ini  board2pdf plugin config (fabrication PDFs)
     ibom.config.ini       InteractiveHtmlBom plugin config
-    bom/                  rendered interactive BOM (bom.html)
+    bom/                  rendered interactive BOM (bom.html); connectors and exact part numbers are in BOM.csv
     pinout/               pinout artwork source (pinout.pxd)
   3d/
     NEAToBOARD-ESP32.stl  3D-printable model of the board
@@ -50,6 +51,17 @@ There is no firmware in this repository — NEAToBOARD runs **any ESP32 firmware
 
 The pin layout is based on the **DFRobot FireBeetle ESP32** (with parts of **Adafruit's ESP32 board**). The simplest path is to target the **FireBeetle ESP32** board definition / pin map — most pins line up. If you select a different board definition, expect to **re-map a few GPIO assignments** to match this board; cross-check against the [pinout diagram](docs/NEAToBOARD_ESP32_pinout.jpg) and the [schematic](docs/NEAToBOARD_ESP32.pdf).
 
+## Known issues
+
+- **No resistor across the 32.768 kHz crystal (potential issue).** Espressif's hardware design guide requires a resistor of more than 5 MΩ and up to 10 MΩ across this crystal for the ESP32 chip on this board (ESP32-D0WD-V3). The board does not have one fitted. The clock ran on a board we tested, made before rev M, but it might not start on every board or at every temperature. Firmware built with ESP-IDF and set to use this crystal then prints `32 kHz XTAL not found, switching to internal 150 kHz oscillator` at start-up and carries on with a less accurate clock. If you see that, or the clock does not start, check the solder joints of Y1, C9 and C10, then add a 10 MΩ resistor across the crystal Y1: rev M has 0805 pads for it (R23, on the back, under the crystal). Only the external 32 kHz clock is affected.
+- **Rev M has not been built, and no build is planned for now.** The KiCad project, the schematic PDF and the interactive BOM here are rev M. Its changes were checked in KiCad only; no rev M board has been made or tested.
+- **Power margins not measured (potential issue).** By calculation from the datasheets, these parts run close to their limits or past them; none of this has been measured on a board:
+  - The battery switch SW2 is rated 4 V and 300 mA and carries all the battery current. A full lithium cell is 4.2 V.
+  - On USB power, the 3.3 V regulator U3 reaches its 300 mW limit at about 222 mA.
+  - The USB chip U2 needs at least 3.1 V and may get 3.0 to 3.1 V.
+  - The regulator that feeds the USB chip, U1, has no capacitor directly at its output.
+  - With the battery at 3.7 V or below, unplugging USB may make the 3.3 V supply dip for 11 to 44 ms, which could reset the board.
+
 ## Defensive publication / prior art
 
 [`docs/defensive-publication/`](docs/defensive-publication/) contains a defensive
@@ -59,7 +71,7 @@ published in the **Technical Disclosure Commons**, Defensive Publications Series
 ([www.tdcommons.org/dpubs_series/10442](https://www.tdcommons.org/dpubs_series/10442)), an
 examiner-searched prior-art database, together with
 load-bearing source excerpts. It documents, as dated public prior art, a technique for
-synthesizing a USB full-speed D−/D+ differential signal on an ESP32 (a board like this
+synthesizing a D−/D+ differential signal in the USB full-speed format on an ESP32 (a board like this
 one) by driving two independent SPI controllers in lock-step: a CPU-fenced back-to-back
 start makes the inter-unit skew deterministic, and a fixed configured MOSI delay cancels
 it open-loop. It is published defensively to keep the technique freely practicable by all.
@@ -67,6 +79,8 @@ it open-loop. It is published defensively to keep the technique freely practicab
 ## License
 
 The hardware design — schematic, PCB layout, footprint and 3D-model libraries, and the rest of the design files in this repository — is licensed under the **CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P-2.0)**. See [`LICENSE`](LICENSE) for the full text. The defensive-publication document under [`docs/defensive-publication/`](docs/defensive-publication/) is licensed CC-BY-4.0, and the source excerpts therein retain their original Apache-2.0 headers.
+
+Files that carry their own licence notice keep that licence instead. In `hardware/KiCad-project/HalfMarble.3dshapes/` these are six KiCad 3D models (`LED_0603_1608Metric_Green.wrl`, `LED_0805_2012Metric_Blue.wrl`, `LED_0805_2012Metric_Green.wrl`, `LED_0805_2012Metric_Red.wrl`, `LED_0805_2012Metric_Yellow.wrl` and `LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm.wrl`) and three SnapEDA symbol libraries (`ABS07-32.768KHZ-T.lib`, `BM04B-SRSS-TB_LF__SN_.lib` and `PTS810SJK250SMTRLFS.lib`), all under **CC-BY-SA 4.0** with the exception for designs that each notice states. The interactive BOM page's script, `hardware/KiCad-project/bom/bom_script.js`, names the licences of the libraries in it.
 
 > Copyright halfmarble 2023.
 >
